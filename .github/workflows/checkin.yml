@@ -2,13 +2,17 @@ name: T00ls 签到
 
 on:
   schedule:
-    # 每天 UTC 0:00 (北京时间 8:00)
+    # 每天 UTC 0:00（北京时间 8:00）
     - cron: '0 0 * * *'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   checkin:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -29,3 +33,21 @@ jobs:
           DD_ACCESS_TOKEN: ${{ secrets.DD_ACCESS_TOKEN }}
           DD_SECRET: ${{ secrets.DD_SECRET }}
         run: python toolsqiandao.py
+
+      - name: Keep repository active
+        if: github.event_name == 'schedule'
+        run: |
+          DAY=$(date -u +%d)
+
+          if [ "$DAY" = "01" ]; then
+            echo "Last keepalive: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" > .keepalive
+
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+            git add .keepalive
+            git commit -m "chore: keep repository active" || exit 0
+            git push
+          else
+            echo "Today is not the first day of the month, skip keepalive."
+          fi
